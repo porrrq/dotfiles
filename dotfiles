@@ -1,0 +1,11 @@
+  c:/Users/por/Personal/projects/dotfiles:
+  drwxrwxrwx  1 por None    0 11-25 17:12 ..
+  drwxrwxrwx  1 por None 4096 11-26 12:36 .
+  -rw-rw-rw-  1 por None  268 11-24 22:12 alacritty.toml
+  drwxrwxrwx  1 por None 4096 11-24 22:16 .git
+  -rw-rw-rw-  1 por None   76 11-26 12:32 init.el
+  -rw-rw-rw-  1 por None  400 11-26 12:36 install.ps1
+  -rw-rw-rw-  1 por None  142 11-24 22:12 README.md
+  -rw-rw-rw-  1 por None 4946 11-24 22:14 scoopExport.json
+  -rw-rw-rw-  1 por None  727 11-26 08:42 script.ahk
+  -rw-rw-rw-  1 por None 1493 11-25 17:01 _vimrc
