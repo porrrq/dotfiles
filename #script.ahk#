@@ -1,0 +1,132 @@
+#Requires AutoHotkey v2.0
+DllCall("SetThreadDpiAwarenessContext", "ptr", -4, "ptr")
+
+!+1::MoveWindowToMonitor(1)
+!+2::MoveWindowToMonitor(2)
+
+!F11::TileOnCurrentMonitor(3)
+
+SC029 & 1::MoveMouseToCenterOfMonitor(1)
+SC029 & 2::MoveMouseToCenterOfMonitor(2)
+$SC029::Send "{SC029}"
+
+; Use `Caps` to change language
+Capslock::Send "{Ctrl Down}{Shift Down}"
+Capslock Up::Send "{Ctrl Up}{Shift Up}"
+
+; Move Mouse Function
+MoveMouseToCenterOfMonitor(monitorNumber) {
+    CoordMode("Mouse", "Screen") ; critical for absolute coordinates
+
+    if !MonitorGet(monitorNumber, &left, &top, &right, &bottom)
+        return
+
+    centerX := left + (right - left) // 2
+    centerY := top  + (bottom - top) // 2
+
+    ; Use SetCursorPos (more reliable with mixed DPI)
+    DllCall("SetCursorPos", "int", centerX, "int", centerY)
+}
+
+
+MoveWindowToMonitor(monitorIndex) {
+    hwnd := WinExist("A")
+
+    ; ── 1. Remember whether the window was maximized ──────────────
+    wasMaximized := (WinGetMinMax(hwnd) = 1)
+
+    ; ── 2. Restore so WinMove can actually reposition it ──────────
+    if (wasMaximized) {
+        WinRestore(hwnd)
+        Sleep(50)          ; let the restore settle before reading size
+    }
+
+    ; ── 3. Grab the restored (normal) size ────────────────────────
+    WinGetPos(&wX, &wY, &wW, &wH, hwnd)
+
+    ; ── 4. Compute centered position on the target monitor ────────
+    MonitorGetWorkArea(monitorIndex, &mLeft, &mTop, &mRight, &mBottom)
+    newX := mLeft + (mRight - mLeft - wW) // 2
+    newY := mTop  + (mBottom - mTop - wH) // 2
+
+    ; ── 5. Move, keeping the restored size ────────────────────────
+    WinMove(newX, newY, wW, wH, hwnd)
+
+    ; ── 6. Re-maximize on the target monitor if it was maximized ──
+    if (wasMaximized)
+        WinMaximize(hwnd)
+}
+
+TileOnCurrentMonitor(marginPercent) {
+    hwnd := WinExist("A")
+    if !hwnd
+        return
+
+    ; 1. If minimized, restore so WinGetPos gives a real position
+    if (WinGetMinMax(hwnd) = -1) {
+        WinRestore(hwnd)
+        Sleep(50)
+    }
+
+    ; 2. Detect monitor BEFORE un-maximizing (a maximized window's
+    ;    rect is the monitor bounds — reliable source of truth)
+    targetMon := GetMonitorIndexFromWindow(hwnd)
+
+    ; 3. Minimize every other window on that monitor only
+    MinimizeOtherWindowsOnMonitor(targetMon, hwnd)
+
+    ; 4. Un-maximize so we can freely reposition
+    if (WinGetMinMax(hwnd) = 1) {
+        WinRestore(hwnd)
+        Sleep(50)
+    }
+
+    ; 5. Compute percentage margins from the work area
+    MonitorGetWorkArea(targetMon, &mLeft, &mTop, &mRight, &mBottom)
+    workW := mRight - mLeft
+    workH := mBottom - mTop
+    marginX := Round(workW * marginPercent / 100)
+    marginY := Round(workH * marginPercent / 100)
+
+    ; 6. Resize + move into the tiled slot
+    WinMove(mLeft + marginX,
+            mTop + marginY,
+            workW - 2 * marginX,
+            workH - 2 * marginY,
+            hwnd)
+}
+
+; ── NEW: helpers ─────────────────────────────────────────────────
+GetMonitorIndexFromWindow(hwnd) {
+    WinGetPos(&wX, &wY, &wW, &wH, hwnd)
+    cx := wX + wW // 2
+    cy := wY + wH // 2
+    Loop MonitorGetCount() {
+        MonitorGet(A_Index, &mL, &mT, &mR, &mB)
+        if (cx >= mL && cx < mR && cy >= mT && cy < mB)
+            return A_Index
+    }
+    return MonitorGetPrimary()
+}
+
+MinimizeOtherWindowsOnMonitor(monIndex, keepHwnd) {
+    MonitorGet(monIndex, &mL, &mT, &mR, &mB)
+    for hwnd in WinGetList() {
+        if (hwnd = keepHwnd)
+            continue
+        if !DllCall("IsWindowVisible", "ptr", hwnd)
+            continue
+        if (WinGetTitle(hwnd) = "")
+            continue
+        cls := WinGetClass(hwnd)
+        if (cls = "Shell_TrayWnd" || cls = "Progman" || cls = "WorkerW")
+            continue
+        try {
+            WinGetPos(&wx, &wy, &ww, &wh, hwnd)
+            cx := wx + ww // 2
+            cy := wy + wh // 2
+            if (cx >= mL && cx < mR && cy >= mT && cy < mB)
+                WinMinimize(hwnd)
+        }
+    }
+}
